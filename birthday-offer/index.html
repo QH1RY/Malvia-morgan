@@ -118,14 +118,35 @@ function queue(){if(!frame)frame=requestAnimationFrame(tick);}
 window.addEventListener('scroll',queue,{passive:true});window.addEventListener('resize',queue,{passive:true});
 motion.addEventListener?.('change',queue);queue();
 })();</script><script id="hero-clip-behaviour">
-(()=>{const v=document.getElementById('offer-hero-clip'),motion=matchMedia('(prefers-reduced-motion: reduce)');
-if(!v||motion.matches||navigator.connection?.saveData)return;
-v.defaultMuted=true;
-v.muted=true;
-v.preload='auto';
-v.src=v.dataset.src;
-v.play().catch(()=>{});
-motion.addEventListener?.('change',()=>{if(motion.matches&&!v.paused)v.pause();});
+(()=>{
+ const v=document.getElementById('offer-hero-clip'),motion=matchMedia('(prefers-reduced-motion: reduce)');
+ if(!v||motion.matches||navigator.connection?.saveData)return;
+ let disposed=false,blobUrl='';
+ const prepare=()=>{
+  v.defaultMuted=true;v.muted=true;v.playsInline=true;v.autoplay=true;v.preload='auto';
+ };
+ const play=()=>{if(!disposed&&!motion.matches&&v.paused&&!v.ended)v.play().catch(()=>{});};
+ const load=src=>{if(disposed||motion.matches)return;prepare();v.src=src;play();};
+ // Serve the short clip from memory so Safari can seek without HTTP byte-range support.
+ fetch(v.dataset.src,{credentials:'same-origin'}).then(r=>{
+  if(!r.ok||!/^video\/mp4\b/i.test(r.headers.get('content-type')||''))throw Error('Unavailable clip');
+  return r.blob();
+ }).then(blob=>{
+  if(disposed||motion.matches)return;
+  blobUrl=URL.createObjectURL(blob);load(blobUrl);
+ }).catch(()=>load(v.dataset.src));
+ videoRetry();
+ function videoRetry(){
+  const retry=()=>{if(v.getAttribute('src')&&v.paused&&!v.ended)play();};
+  v.addEventListener('loadeddata',retry);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)retry();});
+  document.addEventListener('touchend',retry,{once:true,passive:true});
+  motion.addEventListener?.('change',()=>{if(motion.matches)v.pause();});
+  window.addEventListener('pagehide',e=>{
+   if(e.persisted)return;
+   disposed=true;if(blobUrl)URL.revokeObjectURL(blobUrl);
+  });
+ }
 })();
 </script><script id="navy-package-handoff-script">(()=>{
 const stage=document.querySelector('.offer-package-handoff'),story=stage?.querySelector('.offer-story'),last=story?.querySelector('.offer-step:last-child');
